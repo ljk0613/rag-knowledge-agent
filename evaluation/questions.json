@@ -1,0 +1,6 @@
+[
+  {"question": "用户多久可以申请退款？", "source": "product_manual.md", "keywords": ["七天", "退款"]},
+  {"question": "客服服务时间是什么？", "source": "product_manual.md", "keywords": ["9:00", "18:00"]},
+  {"question": "如何部署到 Streamlit Cloud？", "source": "deployment.md", "keywords": ["GitHub", "app.py"]},
+  {"question": "API Key 应该放在哪里？", "source": "deployment.md", "keywords": ["Secrets", "GitHub"]}
+]
