@@ -1,6 +1,8 @@
 import hashlib
 import json
 import os
+import re
+from html import escape
 from typing import Any
 
 import streamlit as st
@@ -9,9 +11,33 @@ try:
 except ImportError:  # Streamlit < 1.37 uses FileNotFoundError for missing local secrets.
     StreamlitSecretNotFoundError = FileNotFoundError
 
-from rag_engine import SUPPORTED_TYPES, TfidfRetriever, build_chunks, evidence_score, hits_to_frame, serialize_hits
+from rag_engine import SUPPORTED_TYPES, TfidfRetriever, build_chunks, evidence_score, serialize_hits
 
-st.set_page_config(page_title="RAG 知识库问答 Agent", page_icon="📚", layout="wide")
+st.set_page_config(page_title="RAG 知识库问答 Agent", page_icon="📚", layout="centered")
+
+ANSWER_STYLE = (
+    "使用简洁自然的中文 Markdown 排版：先用一两句话直接回答；复杂问题再用 ### 小标题分节。"
+    "每段最多两三句话，段落之间留空行；只对关键术语、结论和数字使用 **加粗**，不要整段加粗。"
+    "并列要点用短列表，步骤用编号；只有确有对比需要时用表格。"
+    "数学公式使用 $...$ 或独立的 $$...$$，代码使用带语言的代码块。"
+    "保留关键结论后的 [S#] 引用，不要整段复制检索原文，不要把整个回答包进代码块。"
+)
+
+
+def literal_markdown(text: str) -> str:
+    """Display document excerpts literally, without activating their Markdown."""
+    return re.sub(r"([\\`*_{}\[\]()#+.!|>$~\-])", r"\\\1", escape(text, quote=False))
+
+
+def excerpt(text: str, limit: int = 220) -> str:
+    text = " ".join(text.split())
+    if len(text) <= limit:
+        return text
+    prefix = text[:limit]
+    boundary = max(prefix.rfind(mark) for mark in "。！？；")
+    if boundary >= limit // 2:
+        prefix = prefix[:boundary + 1]
+    return prefix + "…（摘录已截短）"
 
 MAX_FILE_BYTES = 10 * 1024 * 1024
 MAX_TOTAL_BYTES = 30 * 1024 * 1024
@@ -72,8 +98,30 @@ def normalize_tool_arguments(arguments: Any, fallback_query: str) -> tuple[str, 
 def local_answer(question: str, hits: list[dict[str, object]]) -> str:
     if not hits or float(hits[0]["score"]) <= 0:
         return "知识库中没有找到足够相关的证据，暂时无法可靠回答。"
-    evidence = "\n\n".join(f"[S{hit['rank']}] {hit['chunk'].text}" for hit in hits[:3])
-    return f"根据知识库中检索到的内容：\n\n{evidence}\n\n以上结论来自检索片段，请结合来源原文核对。"
+    sections = ["### 相关资料摘录", "以下是检索到的**原文摘录**，尚未由大模型归纳为答案。展开下方来源可查看完整片段。"]
+    for hit in hits[:3]:
+        if float(hit["score"]) <= 0:
+            continue
+        chunk = hit["chunk"]
+        sections.append(f"**来源 [S{hit['rank']}] · {literal_markdown(chunk.source)}**\n\n"
+                        f"> {literal_markdown(excerpt(chunk.text))}")
+    return "\n\n".join(sections)
+
+
+def render_answer(answer, hits, trace, evidence) -> None:
+    with st.chat_message("assistant"):
+        st.caption(f"{trace['mode']} · 检索到 {len(hits)} 个片段")
+        st.markdown(answer)
+        st.divider()
+        st.caption("来源编号检查：" + ("通过" if evidence["citation_valid"] else "未通过或没有引用")
+                   + " · 仅检查引用编号，不代表答案事实已经核验。")
+    st.markdown("#### 参考来源")
+    for hit in hits:
+        chunk = hit["chunk"]
+        page = f" · 第 {chunk.page} 页" if chunk.page is not None else ""
+        with st.expander(f"[S{hit['rank']}] {literal_markdown(chunk.source)}{page}"):
+            st.caption(f"检索相似度：{float(hit['score']):.3f}（不是答案置信度）")
+            st.text(chunk.text)
 
 
 def llm_answer(question: str, retriever: TfidfRetriever) -> tuple[str, list[dict[str, object]], dict[str, Any]] | None:
@@ -86,7 +134,7 @@ def llm_answer(question: str, retriever: TfidfRetriever) -> tuple[str, list[dict
         client = OpenAI(api_key=api_key, base_url=get_setting("OPENAI_BASE_URL"))
         model = get_setting("OPENAI_MODEL") or "gpt-4o-mini"
         messages = [
-            {"role": "system", "content": "你是严谨的知识库问答 Agent。必须先调用 search_knowledge_base，再根据证据回答。只能使用证据中的信息；证据不足时明确拒答。每个关键结论都要附 [S#] 来源标记。"},
+            {"role": "system", "content": "你是严谨的知识库问答 Agent。必须先调用 search_knowledge_base，再根据证据回答。只能使用证据中的信息；证据不足时明确拒答。每个关键结论都要附 [S#] 来源标记。" + ANSWER_STYLE},
             {"role": "user", "content": question},
         ]
         first = client.chat.completions.create(model=model, messages=messages, tools=[SEARCH_TOOL], tool_choice="required", parallel_tool_calls=False, temperature=0)
@@ -152,16 +200,7 @@ def run_app() -> None:
             evidence = evidence_score(answer, hits)
             status.write("正在检查回答是否包含有效来源引用。")
             status.update(label="回答完成", state="complete", expanded=False)
-        st.subheader("回答")
-        st.markdown(answer)
-        col1, col2, col3 = st.columns(3)
-        col1.metric("执行模式", trace["mode"])
-        col2.metric("检索片段", len(hits))
-        col3.metric("引用有效", "是" if evidence["citation_valid"] else "否")
-        if not evidence["citation_valid"]:
-            st.warning("回答没有检测到有效来源引用，请优先参考下方证据片段。")
-        st.subheader("检索证据")
-        st.dataframe(hits_to_frame(hits), width="stretch", hide_index=True)
+        render_answer(answer, hits, trace, evidence)
 
 
 if __name__ == "__main__":
