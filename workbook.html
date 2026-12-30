@@ -1,0 +1,135 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>考研数学 · 练习册</title>
+<style>
+body{background:#f2f5f7;color:#17364a;font:16px/1.6 system-ui;margin:auto;max-width:850px;padding:20px}
+header,nav,footer{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin:14px 0}
+h1{font-size:24px;margin:0 auto 0 0}button,input,select{font:inherit;border:1px solid #becbd4;background:white;border-radius:9px;padding:9px 14px;color:inherit}
+button{cursor:pointer}button:hover{border-color:#007566}button.active,#correct{background:#006b5d;color:white}#wrong{color:#ae3d29}
+main{background:white;border-radius:16px;padding:18px;box-shadow:0 4px 18px #14334b0b}
+img{display:block;max-width:100%;margin:auto}#meta,small{color:#536b7d}#message{color:#99462c}
+#actions button{flex:1;min-width:80px}#query{min-width:0;flex:1}footer{font-size:14px}
+</style>
+<header><h1>考研数学 · 练习册</h1><select id="user" aria-label="本地档案"></select><button id="create">新建档案</button></header>
+<small>仅保存在当前浏览器。换设备前请导出记录，清理网站数据会清除本地进度。</small>
+<nav><button id="feed">为你推荐</button><button id="review">错题重练</button><input id="query" placeholder="搜知识点、题号或题干"><button id="search">搜题</button></nav>
+<p id="message" role="status"></p>
+<main><div id="meta"></div><div id="question"></div>
+<nav id="actions"><button id="wrong">做错了</button><button id="skip">跳过</button><button id="correct">做对了</button></nav></main>
+<footer><button id="backup">导出记录</button><button id="restore">导入为新档案</button><input type="file" id="file" accept=".json" hidden></footer>
+<script id="data" type="application/json">__BANK__</script>
+<script>
+"use strict";
+const byId=id=>document.getElementById(id);
+const bank=JSON.parse(byId("data").textContent);
+const questions=new Map(bank.map(q=>[q[0],q]));
+const prefix="math-workbook-v1:";
+let name="", log=[], current=null, mode="feed", query="";
+function save(label, entries){
+  try{localStorage.setItem(prefix+label,JSON.stringify(entries));return true}
+  catch{byId("message").textContent="浏览器无法保存记录，请检查存储权限和剩余空间。";return false}
+}
+function select(label){
+  name=label;
+  log=JSON.parse(localStorage.getItem(prefix+name)||"[]");
+  const names=Object.keys(localStorage).filter(k=>k.startsWith(prefix)).map(k=>k.slice(prefix.length));
+  byId("user").replaceChildren(...names.map(n=>new Option(n,n)));
+  byId("user").value=name;
+  byId("query").value="";
+  choose("feed");
+}
+function add(entries){
+  const label=prompt("输入新档案名称（仅限本机）")?.trim();
+  if(!label)return;
+  if(label.length>32||localStorage.getItem(prefix+label)!==null){alert("名称过长或已存在");return}
+  if(save(label,entries))select(label);
+}
+function choose(next){
+  mode=next;
+  query=mode==="search"?byId("query").value.trim().toLowerCase():"";
+  const seen=new Map(), last=new Map(), stats=new Map();
+  for(let i=log.length-1;i>=0;i--){
+    const [key,result]=log[i], tag=questions.get(key)[1], age=log.length-i-1;
+    if(!seen.has(key))seen.set(key,age);
+    if(result==="跳过")continue;
+    if(!last.has(key))last.set(key,result);
+    if(age<100){
+      const stat=stats.get(tag)||[0,0];
+      stat[0]++;if(result==="错")stat[1]++;
+      stats.set(tag,stat);
+    }
+  }
+  let best=-Infinity;
+  current=null;
+  for(const q of bank){
+    const [key,tag,stem]=q;
+    if(mode==="review"&&last.get(key)!=="错")continue;
+    if(mode==="search"&&(!query||!stem.toLowerCase().includes(query)))continue;
+    const [total,errors]=stats.get(tag)||[0,0];
+    const age=seen.get(key)??99;
+    const score=Math.min(age,3)*10+3*(errors+1)/(total+2)+(last.get(key)==="错"?.35:0)
+      -(seen.has(key)?.5:0)+(log.length%5===4&&!seen.has(key)?50:0);
+    if(score>best){best=score;current=q}
+  }
+  const count=[...last.values()].filter(v=>v==="错").length;
+  byId("review").textContent="错题重练 · "+count;
+  for(const id of ["feed","review","search"])byId(id).classList.toggle("active",id===mode);
+  byId("message").textContent="";
+  byId("actions").hidden=!current;
+  byId("actions").style.display=current?"flex":"none";
+  byId("question").replaceChildren();
+  byId("meta").textContent=current?current[1]+" · PDF 第 "+current[3]+" 页":mode==="review"?"暂无待复习错题":"请输入更短的关键词或题号";
+  if(current)for(const data of current[4]){
+    const img=new Image();img.alt="原题";img.src="data:image/webp;base64,"+data;byId("question").append(img);
+  }
+}
+async function record(result){
+  if(!current)return;
+  const label=name, key=current[0];
+  const append=()=>{
+    const history=JSON.parse(localStorage.getItem(prefix+label)||"[]");
+    history.push([key,result]);
+    if(save(label,history)&&label===name){log=history;choose(mode)}
+  };
+  if(navigator.locks)await navigator.locks.request(prefix+label,append);
+  else append();
+}
+window.addEventListener("storage",event=>{
+  if(event.key===prefix+name&&event.newValue){
+    log=JSON.parse(event.newValue);
+    choose(mode);
+  }
+});
+byId("user").onchange=e=>select(e.target.value);
+byId("create").onclick=()=>add([]);
+for(const id of ["feed","review","search"])byId(id).onclick=()=>choose(id);
+byId("query").onkeydown=e=>{if(e.key==="Enter")choose("search")};
+byId("wrong").onclick=()=>record("错");
+byId("skip").onclick=()=>record("跳过");
+byId("correct").onclick=()=>record("对");
+byId("backup").onclick=()=>{
+  const link=document.createElement("a");
+  link.download="数学练习记录.json";
+  link.href=URL.createObjectURL(new Blob([JSON.stringify(log)],{type:"application/json"}));
+  link.click();setTimeout(()=>URL.revokeObjectURL(link.href),1000);
+};
+byId("restore").onclick=()=>byId("file").click();
+byId("file").onchange=async e=>{
+  const file=e.target.files[0];e.target.value="";
+  if(!file)return;
+  try{
+    if(file.size>5000000)throw Error();
+    const rows=JSON.parse(await file.text());
+    if(!Array.isArray(rows)||!rows.every(r=>Array.isArray(r)&&r.length===2&&questions.has(r[0])&&["对","错","跳过"].includes(r[1])))throw Error();
+    add(rows);
+  }catch{alert("记录文件格式不正确或题库版本不同")}
+};
+try{
+  const first=Object.keys(localStorage).find(k=>k.startsWith(prefix));
+  if(first)select(first.slice(prefix.length));
+  else if(save("我的练习",[]))select("我的练习");
+}catch{byId("message").textContent="请允许浏览器保存本地数据后重新打开。"}
+</script>
+</html>
