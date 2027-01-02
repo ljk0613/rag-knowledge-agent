@@ -57,7 +57,13 @@ OPENAI_MODEL = "your-chat-model"
 
 ## 评测
 
-运行 `python evaluate.py` 可执行不消耗 Token 的检索评测，记录来源命中率和证据关键词命中率。后续可以扩展 20～30 个问题，对比无 RAG、RAG、RAG+来源引用和 RAG+验证四种方案。
+运行 `python evaluate.py` 可执行不消耗 Token 的检索评测，对 `evaluation/questions.json` 中的 30 个问题（覆盖 `sample_docs/` 的 6 份文档、12 个检索片段）计算 Recall@1/3/5、MRR、来源命中率和证据关键词命中率。
+
+- 每道题给出预期来源和关键词，来自该来源且包含全部关键词的片段才算相关片段；Recall@k 是前 k 个结果中相关片段占全部相关片段的比例，MRR 取第一个相关片段排名的倒数（前 5 内）。
+- 指标低于阈值时脚本以非零状态退出：默认 Recall@1 ≥ 85%、Recall@3 ≥ 95%、Recall@5 ≥ 95%、MRR ≥ 0.90，可在命令行用 `--min-mrr`、`--min-recall-at-1` 等参数临时覆盖。CI 中该脚本作为回归门槛运行。
+- 当前基线：Recall@1 90.00%、Recall@3 96.67%、Recall@5 100%、MRR 0.956。
+
+后续可以对比无 RAG、RAG、RAG+来源引用和 RAG+验证四种方案。
 
 
 考研数学练习册已独立维护。[查看练习册项目](https://github.com/ljk0613/math-practice)

@@ -1,6 +1,37 @@
 [
   {"question": "用户多久可以申请退款？", "source": "product_manual.md", "keywords": ["七天", "退款"]},
   {"question": "客服服务时间是什么？", "source": "product_manual.md", "keywords": ["9:00", "18:00"]},
+  {"question": "退款申请需要提供什么信息？", "source": "product_manual.md", "keywords": ["订单号", "support@example.com"]},
+  {"question": "企业版包含哪些服务？", "source": "product_manual.md", "keywords": ["私有化部署", "专属客服"]},
+  {"question": "专业版每月多少钱？", "source": "product_manual.md", "keywords": ["99 元", "专业版"]},
+
   {"question": "如何部署到 Streamlit Cloud？", "source": "deployment.md", "keywords": ["GitHub", "app.py"]},
-  {"question": "API Key 应该放在哪里？", "source": "deployment.md", "keywords": ["Secrets", "GitHub"]}
+  {"question": "部署时需要选择哪三项？", "source": "deployment.md", "keywords": ["仓库", "分支", "入口文件"]},
+  {"question": "API Key 应该放在哪里？", "source": "deployment.md", "keywords": ["Secrets", "GitHub"]},
+  {"question": "本地运行时配置文件写在哪里？", "source": "deployment.md", "keywords": [".streamlit/secrets.toml"]},
+  {"question": "应用长时间无人访问会怎样？", "source": "deployment.md", "keywords": ["自动休眠"]},
+
+  {"question": "公司几点上班？", "source": "employee_handbook.md", "keywords": ["9:30", "18:30"]},
+  {"question": "入职满一年有几天年假？", "source": "employee_handbook.md", "keywords": ["满一年", "5 天"]},
+  {"question": "请假需要提前多久申请？", "source": "employee_handbook.md", "keywords": ["3 个工作日", "OA"]},
+  {"question": "报销超过多少需要部门负责人审批？", "source": "employee_handbook.md", "keywords": ["500 元", "部门负责人"]},
+  {"question": "报销单据每月几号前完成审批？", "source": "employee_handbook.md", "keywords": ["5 日前", "报销"]},
+  {"question": "每周可以远程办公几天？", "source": "employee_handbook.md", "keywords": ["2 天", "远程办公"]},
+
+  {"question": "密码最少需要多少位？", "source": "security_policy.md", "keywords": ["12 位", "密码"]},
+  {"question": "密码多久要更换一次？", "source": "security_policy.md", "keywords": ["90 天"]},
+  {"question": "机密数据可以上传到外部网盘吗？", "source": "security_policy.md", "keywords": ["禁止", "外部网盘"]},
+  {"question": "电脑空闲多久会自动锁屏？", "source": "security_policy.md", "keywords": ["5 分钟", "锁屏"]},
+  {"question": "发现数据泄露后多久内要上报？", "source": "security_policy.md", "keywords": ["24 小时", "security@example.com"]},
+
+  {"question": "访问令牌 token 有效期多久？", "source": "api_guide.md", "keywords": ["2 小时", "token"]},
+  {"question": "接口每分钟最多调用多少次？", "source": "api_guide.md", "keywords": ["120 次"]},
+  {"question": "触发限流会返回什么状态码？", "source": "api_guide.md", "keywords": ["429", "Retry-After"]},
+  {"question": "分页每页最多返回多少条？", "source": "api_guide.md", "keywords": ["100", "page_size"]},
+  {"question": "错误码 4003 表示什么？", "source": "api_guide.md", "keywords": ["4003", "权限不足"]},
+
+  {"question": "安装失败应该怎么处理？", "source": "faq.md", "keywords": ["pip cache purge"]},
+  {"question": "扫描版 PDF 为什么无法提取文字？", "source": "faq.md", "keywords": ["文本层", "OCR"]},
+  {"question": "单个上传文件的最大体积是多少？", "source": "faq.md", "keywords": ["10 MB"]},
+  {"question": "忘记密码后重置链接多久失效？", "source": "faq.md", "keywords": ["15 分钟", "重置链接"]}
 ]
